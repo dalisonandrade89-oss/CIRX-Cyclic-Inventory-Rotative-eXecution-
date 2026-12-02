@@ -19,6 +19,40 @@ _Nada por enquanto._
 
 ---
 
+## [1.4.0] — 2026-12-01
+
+### Adicionado
+- **Endereços aceita o “Endereçamento geral” exportado do sistema**: 19 colunas em ordem fixa, **sem cabeçalho** (Código do endereço, Dep, Rua, Prédio, Nível, Apto, Bloqueio, SKU, Referência, Descrição, Lastro, Camada, Capacidade do Pick, Ponto de reposição, Tipo, Qtde, Qtde pendente de entrada, Qtde pendente de saída, Qtde disponível). Se o arquivo tiver cabeçalho adicionado à mão, também funciona, e o layout antigo (colunas nomeadas) continua aceito.
+- **Atualizar endereços** aceita arquivos `.xls` (além de `.xlsx`/`.xlsm`) e reconhece datas no formato `DDMMAAAA` no nome do arquivo; sem data no nome, usa a data de modificação do arquivo.
+
+### Alterado
+- **Depósitos físicos x virtuais**: somente os depósitos **1 e 2** têm material armazenado e aparecem no mapa. Os demais (3, 4, 5, 6, 7, 98, 99…) são virtuais (ajustes internos do processo) e passam a aparecer em **Áreas especiais e virtuais**. A lista de depósitos físicos fica na constante `DEP_FISICOS` do HTML. Antes, apenas 98 e acima eram tratados como virtuais.
+- Interpretação do **Tipo**: `AE` = apartamento de estoque (quadrado no mapa) e `AP` = apartamento de picking (círculo).
+
+### Observações
+- Testado com o arquivo real de 33.038 linhas: 23.439 endereços e 5.547 SKUs; depósito 1 com 24 ruas e 12.228 endereços, depósito 2 com 23 ruas e 7.080 endereços, 4.131 endereços em áreas virtuais; resultado idêntico com e sem cabeçalho.
+- A exportação de endereços embutida no HTML (02/10/2026) não foi substituída; ela também passa a seguir a regra dos depósitos 1 e 2.
+
+---
+
+## [1.3.0] — 2026-12-01
+
+### Adicionado
+- **Dados em arquivo `.json`** (`cirx_dados.json`, na mesma pasta do app), com gravação automática ~0,4 s depois de cada atualização de contagens, de endereços ou de planos (Chrome/Edge, File System Access API). O arquivo guarda: planilha de contagens carregada, exportação de endereços carregada e planos de contagem. Quando o app usa os dados embutidos, esses campos ficam `null`.
+- **Aviso visual no topo** (abaixo do cabeçalho): vermelho = nenhum JSON conectado ou falha de gravação; amarelo = reconectar (permissão por sessão) ou navegador sem suporte; verde = gravando, com o horário da última gravação.
+- Botões **Conectar JSON**, **Criar JSON**, **Reconectar** e **Trocar arquivo** (no aviso) e **Baixar JSON** / **Abrir JSON** (cabeçalho; plano B para qualquer navegador).
+- Validação ao abrir o JSON (rejeita arquivo que não seja do CIRX ou com planilha/endereços inválidos, sem alterar os dados atuais). Se os dados do navegador forem mais recentes que o arquivo, o app pergunta qual prevalece.
+
+### Alterado
+- **Tela cheia**: `main` e rodapé deixam de ter largura máxima de 1.500 px; o conteúdo usa toda a largura da janela.
+- **Histórico de versões** passa de painel lateral para **janela centralizada** (`<dialog>`), no mesmo visual do OCE. Fecha por botão, clique fora ou Esc.
+
+### Observações
+- O IndexedDB continua como cópia de reserva (chaves `upload`, `stock`, `plan` e, novo, `fh` com a conexão do arquivo). O JSON é o arquivo oficial.
+- Para criar o primeiro JSON preservando o que já está no navegador (inclusive planos), use **Criar JSON**.
+
+---
+
 ## [1.2.1] — 2026-10-08
 
 ### Alterado

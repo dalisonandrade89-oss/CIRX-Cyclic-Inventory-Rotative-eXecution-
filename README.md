@@ -4,7 +4,7 @@ Dashboard de inventários rotativos.
 
 Webapp para acompanhar, planejar e validar as **contagens rotativas de estoque** (ciclos C01, C02…), as **auditorias de endereços** e o **mapa de endereços do WMS**.
 
-- **Versão atual:** `1.2.1` (08/10/2026). Ver [CHANGELOG.md](CHANGELOG.md).
+- **Versão atual:** `1.4.0` (01/12/2026). Ver [CHANGELOG.md](CHANGELOG.md).
 - **Base de dados hoje:** a planilha `Contagens 2026.xlsx`. O app lê a planilha; o trabalho de lançamento continua a ser feito no Excel.
 - **Objetivo:** passar a trabalhar só no web (ver [Roadmap](#roadmap-planilha--web)).
 
@@ -46,9 +46,16 @@ Filtros globais: ciclo, curva, período, contador de estoque/picking, resultado,
 
 1. **Abrir** o arquivo `Contagens de stock 2026.html` (o nome do arquivo foi mantido; o app se chama CIRX) no navegador (Chrome/Edge). Abre com os dados embutidos (data no rodapé: “Base de dados: planilha embutida de …”).
 2. **Atualizar contagens**: botão *Atualizar contagens* → escolher a versão mais recente de `Contagens 2026.xlsx`. O app salva o arquivo **neste navegador** e passa a mostrá-lo nas próximas aberturas. *Voltar aos dados originais* descarta o arquivo carregado.
-3. **Atualizar endereços**: botão *Atualizar endereços* → exportação do WMS. A data é lida do nome do arquivo (`…DDMMAA.xlsx`); sem isso, usa a data de modificação.
+3. **Atualizar endereços**: botão *Atualizar endereços* → **“Endereçamento geral”** exportado do sistema (`.xls`/`.xlsx`, sem cabeçalho). A data é lida do nome do arquivo (`…DDMMAAAA` ou `…DDMMAA`); sem isso, usa a data de modificação.
 4. **Planejar**: os planos ficam salvos apenas neste navegador. Para compartilhar, *Exportar CSV*.
-5. **Versão**: o rodapé mostra a versão do app; clicar nela abre o histórico de versões.
+5. **Versão**: o rodapé mostra a versão do app; clicar nela abre o histórico de versões em uma janela centralizada.
+6. **Arquivo JSON (`cirx_dados.json`)**: mantenha o HTML e o JSON na mesma pasta. Na primeira vez, clique em **Criar JSON** (grava o que já está no navegador, inclusive planos) ou **Conectar JSON** (usa um arquivo existente). Com o aviso **verde**, tudo é gravado sozinho no arquivo.
+   | Aviso | Significado | O que fazer |
+   |---|---|---|
+   | Vermelho | Nenhum JSON conectado, ou falha ao gravar | **Conectar JSON** / **Criar JSON** |
+   | Amarelo | Arquivo conhecido, mas sem permissão nesta sessão, ou navegador sem suporte | **Reconectar**; sem suporte, use **Baixar JSON** após cada atualização |
+   | Verde | Gravando automaticamente | Nada |
+   Formato: `{"app":"CIRX","esquema":1,"salvoEm":…,"plan":[…],"upload":{sheets,name,ts}|null,"stock":{data,name,ts}|null}`. O arquivo pode ter vários MB. **Abrir JSON** / **Baixar JSON** servem de backup manual.
 
 > Recomendado: navegador atualizado e acesso à internet na primeira abertura (os gráficos e a leitura de Excel vêm do CDN `cdnjs`).
 
@@ -100,12 +107,28 @@ Rua · Início · Fim · Executor · Erros · (não usada) · Observações.
 
 ---
 
-## Contrato da exportação de endereços (WMS)
+## Contrato da exportação de endereços (“Endereçamento geral”)
 
-Primeira aba, cabeçalhos na linha 1 (acentos, maiúsculas e espaços são ignorados na comparação).
+Primeira aba. O arquivo exportado do sistema vem **sem cabeçalho**, com **19 colunas em ordem fixa**; se um cabeçalho for adicionado à mão na linha 1, também é aceito (nomes comparados sem acento, maiúsculas ou espaços).
 
-- **Obrigatórias:** Código endereço, Depósito, Rua, Prédio, Nível, Cod Winthor, Quantidade, Tipo de endereço.
-- **Opcionais:** Apartamento, Bloqueio (`S`), Referência, Descrição, Lastro palet, Camada palet, Capacidade pickg, Ponto de reposição, Quantidade pendente entrada, Quantidade pendente saída, Quantidade disponível.
+| Col. | Campo | Observação |
+|---|---|---|
+| A | Código do endereço | chave do endereço (repete quando há mais de um SKU no mesmo endereço) |
+| B | Dep | depósito; **só o 1 e o 2 têm material** — os demais são virtuais |
+| C–F | Rua, Prédio, Nível, Apto | coordenadas; valores 99/999 indicam áreas fora da grade |
+| G | Bloqueio | `S` = bloqueado |
+| H | SKU | `0` = endereço livre |
+| I–J | Referência, Descrição | |
+| K–L | Lastro, Camada | palet |
+| M–N | Capacidade do Pick, Ponto de reposição | |
+| O | Tipo | `AE` = apartamento de estoque · `AP` = apartamento de picking |
+| P | Qtde | |
+| Q–R | Qtde pendente de entrada / de saída | |
+| S | Qtde disponível | |
+
+**Compatibilidade:** o layout antigo com cabeçalho nomeado (Código endereço, Depósito, Rua, Prédio, Nível, Cod Winthor, Quantidade, Tipo de endereço, …) continua aceito.
+
+**Depósitos físicos x virtuais:** somente os depósitos 1 e 2 aparecem no mapa (constante `DEP_FISICOS` no HTML). Os demais depósitos e os endereços com rua, prédio ou nível 99/999 vão para **Áreas especiais e virtuais**.
 
 ---
 
@@ -136,10 +159,12 @@ Contagens de stock 2026.html   (≈ 3,3 MB, arquivo único; o app se chama “CI
     ├── render*()              uma função por seção; re-render completo a cada filtro
     ├── NAV / goTab()          menu suspenso de seções (hover, toque, teclado)
     ├── Table()                tabela com ordenação/paginação
-    └── IndexedDB 'contagens-dash'
+    ├── JSON (jTo/jFrom/jWr)   cirx_dados.json: arquivo oficial dos dados (File System Access API)
+    └── IndexedDB 'contagens-dash'  (cópia de reserva)
         ├── upload             última planilha carregada
         ├── stock              última exportação de endereços carregada
-        └── plan               contagens planejadas
+        ├── plan               contagens planejadas
+        └── fh                 conexão com o arquivo JSON
 tools/atualizar_dados.py       atualiza EMBED a partir do .xlsx
 ```
 
@@ -181,7 +206,7 @@ Depois suba o PATCH em `APP.version` e registre no CHANGELOG.
 
 | # | Limitação | Impacto | Onde se resolve |
 |---|---|---|---|
-| 1 | Planos e arquivos carregados ficam **só no navegador** de quem os criou | Dois supervisores veem planos diferentes; limpar o navegador apaga planos | Fase 1 (backend) |
+| 1 | Planos e arquivos carregados ficam no navegador de quem os criou e, com o JSON conectado, também no `cirx_dados.json` | Dois supervisores veem planos diferentes (a menos que compartilhem o JSON; gravação simultânea sobrescreve); gravação automática só em Chrome/Edge e exige “Reconectar” a cada abertura | Fase 1 (backend) |
 | 2 | Sem login/perfis; dados operacionais embutidos no HTML | Quem tiver o arquivo vê tudo | Fase 1 |
 | 3 | Fonte de verdade é a planilha: sem histórico de quem alterou o quê | Auditoria fraca, risco de fórmula sobrescrita | Fase 2 |
 | 4 | Nomes de aba com o ano fixo (`Contagens 2026 (Cxx)`) | Em 2027 é preciso alterar o app | Fase 1 (ciclo como dado) |
